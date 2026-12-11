@@ -63,7 +63,7 @@ export function AnalyticsTab() {
           {
             label: 'Закрыто без участия человека',
             value: `${k.auto_closed_pct}%`,
-            note: `${k.passed_cycles} из ${k.total_cycles} циклов в норме`,
+            note: `В норме: ${k.passed_cycles} из ${k.total_cycles} циклов`,
           },
           {
             label: 'Средняя уверенность OCR',
@@ -115,7 +115,15 @@ export function AnalyticsTab() {
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={az.series} margin={{ top: 8, right: 16, left: 0, bottom: 8 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" vertical={false} />
-                  <XAxis dataKey="cycle_code" tick={{ fill: '#6B7280', fontSize: 11, fontFamily: 'IBM Plex Mono' }} axisLine={{ stroke: '#E5E7EB' }} tickLine={false} />
+                  <XAxis
+                    dataKey="cycle_code"
+                    tickFormatter={(v: string) => `#${String(v).slice(-4)}`}
+                    interval="preserveStartEnd"
+                    minTickGap={24}
+                    tick={{ fill: '#6B7280', fontSize: 11, fontFamily: 'IBM Plex Mono' }}
+                    axisLine={{ stroke: '#E5E7EB' }}
+                    tickLine={false}
+                  />
                   <YAxis domain={['auto', 'auto']} tick={{ fill: '#6B7280', fontSize: 11, fontFamily: 'IBM Plex Mono' }} axisLine={false} tickLine={false} />
                   <Tooltip
                     contentStyle={{
@@ -221,7 +229,7 @@ export function AnalyticsTab() {
               <tbody className="divide-y divide-[#F1F3F6]">
                 {data.step_durations.map((s) => (
                   <tr key={s.step}>
-                    <td className="py-2.5 pr-3 text-[#111827]">{s.step}</td>
+                    <td className="py-2.5 pr-3 text-[#111827] max-w-[260px] truncate" title={s.step}>{s.step}</td>
                     <td className="py-2.5 px-2 text-right font-vfd text-[#4B5563]">{s.avg_ms} мс</td>
                     <td className="py-2.5 pl-2 text-right font-vfd text-[#6B7280]">{s.max_ms} мс</td>
                   </tr>

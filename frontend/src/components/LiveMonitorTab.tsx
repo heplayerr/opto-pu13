@@ -230,6 +230,20 @@ export function LiveMonitorTab({
       const lastWithEv = [...detail.steps].reverse().find((s) => s.evidence_overlay_path);
       if (lastWithEv?.evidence_overlay_path) setOverlayImg(lastWithEv.evidence_overlay_path);
       if (lastWithEv?.evidence_frame_path) setRawImg(lastWithEv.evidence_frame_path);
+      const mappedEvents: Array<{ level: 'info' | 'ok' | 'err'; text: string }> = (detail.events || [])
+        .slice(-20)
+        .reverse()
+        .map((ev) => ({
+          level: ev.level === 'error' ? 'err' : ev.level === 'warning' ? 'err' : 'info',
+          text: ev.message,
+        }));
+      setLiveEvents([
+        {
+          level: detail.overall_verdict === 'соответствует' ? 'ok' : 'err',
+          text: `Цикл ${detail.cycle_code} завершён: ${detail.overall_verdict} (${detail.avg_frame_ms} мс/к)`,
+        },
+        ...mappedEvents,
+      ]);
       onCycleFinished(detail);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Ошибка выполнения цикла');
@@ -348,12 +362,12 @@ export function LiveMonitorTab({
           </div>
 
           {/* Конфигурация пульта */}
-          <div className="lg:col-span-2">
-            <label className="block text-[12px] text-[#6B7280] mb-1.5">Конфигурация пульта</label>
+          <div className="lg:col-span-2 min-w-0">
+            <label className="block text-[12px] text-[#6B7280] mb-1.5 truncate">Конфигурация пульта</label>
             <select
               value={panelId}
               onChange={(e) => setPanelId(e.target.value)}
-              className="h-10 w-full rounded-lg border border-[#E4E7EC] bg-white px-3 text-[13px] text-[#111827]"
+              className="h-10 w-full truncate rounded-lg border border-[#E4E7EC] bg-white px-3 text-[13px] text-[#111827]"
             >
               {panels.map((p) => (
                 <option key={p.id} value={p.id}>
