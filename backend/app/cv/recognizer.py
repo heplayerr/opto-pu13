@@ -73,6 +73,19 @@ def _match_score(img: np.ndarray, tpl: np.ndarray, preserve_aspect: bool = False
     return 0.55 * dice + 0.45 * ncc01
 
 
+def _calibrate_confidence(raw_best: float, raw_second: float | None = None) -> float:
+    """Калибрует сырой Dice+NCC растрового шрифта в вероятность уверенности с учётом отрыва (margin)."""
+    if raw_best <= 0.0:
+        return 0.0
+    if raw_best < 0.48:
+        return round(min(0.55, max(0.0, raw_best * 0.95)), 3)
+    margin = max(0.0, raw_best - (raw_second if raw_second is not None and raw_second >= 0.0 else 0.42))
+    # Для матричного шрифта после warpPerspective сырой score 0.62..0.82 при отрыве >0.08 соответствует 88..97%
+    base = 0.58 + (raw_best - 0.48) * 1.15
+    margin_boost = min(0.14, margin * 0.75)
+    return round(min(0.99, max(0.0, base + margin_boost)), 3)
+
+
 def _tight_crop(binary: np.ndarray) -> np.ndarray | None:
     ys, xs = np.where(binary > 0)
     if len(xs) < 4:
@@ -160,10 +173,10 @@ class PU13Recognizer:
         glyph: np.ndarray,
         scale: str = "large",
         allowed: set[str] | None = None,
-    ) -> tuple[str, float]:
+    ) -> tuple[str, float, float]:
         bank = self.large_digits if scale == "large" else self.small_digits
         if not bank:
-            return "?", 0.0
+            return "?", 0.0, 0.0
         gh, gw = glyph.shape[:2]
         ar = gw / max(1.0, gh)
         best_ch = "?"
@@ -186,16 +199,19 @@ class PU13Recognizer:
                 best_ch = ch
             elif sc > second_sc:
                 second_sc = sc
-        margin_bonus = min(0.08, max(0.0, (best_sc - second_sc) * 0.4))
-        conf = min(0.99, max(0.0, best_sc + margin_bonus))
-        return best_ch, conf
+        raw_conf = min(0.99, max(0.0, best_sc + min(0.08, max(0.0, (best_sc - second_sc) * 0.4))))
+        cal_conf = _calibrate_confidence(best_sc, second_sc)
+        if raw_conf < 0.58:
+            cal_conf = min(cal_conf, 0.48)
+        return best_ch, raw_conf, cal_conf
 
-    def _match_region_dict(self, roi: np.ndarray, bank: dict[str, np.ndarray]) -> tuple[str, float]:
+    def _match_region_dict(self, roi: np.ndarray, bank: dict[str, np.ndarray]) -> tuple[str, float, float]:
         tight = _tight_crop(roi)
         if tight is None or not bank:
-            return "", 0.0
+            return "", 0.0, 0.0
         best_k = ""
         best_sc = -1.0
+        second_sc = -1.0
         th_roi, tw_roi = tight.shape[:2]
         roi_ar = tw_roi / max(1.0, th_roi)
         for k, tpl in bank.items():
@@ -204,9 +220,14 @@ class PU13Recognizer:
             ar_ratio = min(roi_ar, tpl_ar) / max(roi_ar, tpl_ar, 1e-6)
             sc = _match_score(tight, tpl) * (0.7 + 0.3 * ar_ratio)
             if sc > best_sc:
+                second_sc = best_sc
                 best_sc = sc
                 best_k = k
-        return best_k, min(0.99, max(0.0, best_sc))
+            elif sc > second_sc:
+                second_sc = sc
+        raw_sc = min(0.99, max(0.0, best_sc))
+        cal_sc = _calibrate_confidence(best_sc, second_sc if len(bank) > 1 else None)
+        return best_k, raw_sc, cal_sc
 
     def _check_nd(self, roi: np.ndarray) -> float:
         tpl = self.flags.get("Н_Д")
@@ -285,10 +306,10 @@ class PU13Recognizer:
                         confs.append(0.15)
                 pos = len(digits)
                 al = allowed_per_pos[pos] if (allowed_per_pos and pos < len(allowed_per_pos)) else None
-                ch, cf = self._classify_digit(g, scale=scale, allowed=al)
+                ch, raw_cf, cf = self._classify_digit(g, scale=scale, allowed=al)
                 # Если у найденного символа подозрительно мало пикселей (частично погасший разряд)
                 fill_ratio = float((g > 0).mean())
-                if fill_ratio < 0.14 or cf < 0.58:
+                if fill_ratio < 0.14 or raw_cf < 0.58:
                     partially_dimmed = True
                     cf = min(cf, 0.45)
                 digits.append(ch)
@@ -300,9 +321,9 @@ class PU13Recognizer:
             # Берём ровно expected_count цифр (отбрасывая возможную единицу измерения 'м' справа)
             for idx_p, (x1, y1, x2, y2, g) in enumerate(digit_boxes[:expected_count]):
                 al = allowed_per_pos[idx_p] if (allowed_per_pos and idx_p < len(allowed_per_pos)) else None
-                ch, cf = self._classify_digit(g, scale=scale, allowed=al)
+                ch, raw_cf, cf = self._classify_digit(g, scale=scale, allowed=al)
                 fill_ratio = float((g > 0).mean())
-                if fill_ratio < 0.14 or cf < 0.58:
+                if fill_ratio < 0.14 or raw_cf < 0.58:
                     partially_dimmed = True
                     cf = min(cf, 0.48)
                 digits.append(ch)
@@ -337,30 +358,30 @@ class PU13Recognizer:
             if is_empty:
                 value, conf = "", 0.96
             else:
-                k, sc = self._match_region_dict(roi, {"БВК": self.flags["БВК"]} if "БВК" in self.flags else {})
-                if sc >= 0.52:
-                    value, conf = "БВК", sc
+                k, raw_sc, cal_sc = self._match_region_dict(roi, {"БВК": self.flags["БВК"]} if "БВК" in self.flags else {})
+                if raw_sc >= 0.52:
+                    value, conf = "БВК", cal_sc
                 else:
-                    value, conf = "", max(0.75, 1.0 - sc)
+                    value, conf = "", max(0.75, 1.0 - raw_sc)
 
         elif ftype == "warning":
             tight_w = _tight_crop(roi)
             if is_empty or tight_w is None or tight_w.shape[0] < 10:
                 value, conf = "", 0.97
             else:
-                k, sc = self._match_region_dict(roi, self.warnings)
+                k, raw_sc, cal_sc = self._match_region_dict(roi, self.warnings)
                 mapped = "!" if k == "EXCL" else k
-                if sc >= 0.52:
-                    value, conf = mapped, sc
+                if raw_sc >= 0.52:
+                    value, conf = mapped, cal_sc
                 else:
-                    value, conf = "?", sc
+                    value, conf = "?", raw_sc
 
         elif ftype == "mnsto_mode":
             if is_empty:
                 value, conf = "", 0.20
             else:
-                k, sc = self._match_region_dict(roi, self.modes_tpl)
-                value, conf = k, sc
+                k, _, cal_sc = self._match_region_dict(roi, self.modes_tpl)
+                value, conf = k, cal_sc
 
         elif ftype == "state":
             if is_empty:
@@ -368,20 +389,22 @@ class PU13Recognizer:
             else:
                 # Разделяем слова внутри state по широкому пробелу (ВЫСТАВКА + 08м имеют 2 слова, ОЖИДАНИЕ/НАВИГАЦИЯ — 1 слово)
                 words = _segment_chars(roi, min_w=12, min_h=12, merge_gap=10)
-                k_full, sc_full = self._match_region_dict(
+                k_full, raw_full, cal_full = self._match_region_dict(
                     roi,
                     {k: v for k, v in self.states.items() if k in ("ОЖИДАНИЕ", "НАВИГАЦИЯ")},
                 )
-                sc_vyst = 0.0
+                raw_vyst = 0.0
+                cal_vyst = 0.0
                 if len(words) >= 2 and "ВЫСТАВКА" in self.states:
-                    _, sc_vyst = self._match_region_dict(words[0][4], {"ВЫСТАВКА": self.states["ВЫСТАВКА"]})
+                    _, raw_vyst, cal_vyst = self._match_region_dict(words[0][4], {"ВЫСТАВКА": self.states["ВЫСТАВКА"]})
                     # Небольшой структурный бонус за 2 слова ("ВЫСТАВКА" + "XXм")
-                    sc_vyst = min(0.99, sc_vyst + 0.08)
+                    raw_vyst = min(0.99, raw_vyst + 0.08)
+                    cal_vyst = min(0.99, cal_vyst + 0.05)
                 elif "ВЫСТАВКА" in self.states:
                     left_roi = roi[:, : int(roi.shape[1] * 0.68)]
-                    _, sc_vyst = self._match_region_dict(left_roi, {"ВЫСТАВКА": self.states["ВЫСТАВКА"]})
+                    _, raw_vyst, cal_vyst = self._match_region_dict(left_roi, {"ВЫСТАВКА": self.states["ВЫСТАВКА"]})
 
-                if sc_vyst >= sc_full and sc_vyst >= 0.52:
+                if raw_vyst >= raw_full and raw_vyst >= 0.52:
                     right_roi = words[1][4] if len(words) >= 2 else roi[:, int(roi.shape[1] * 0.68):]
                     # Допустимые минуты берутся из внешнего справочника modes.json (ВЫСТАВКА 01м..08м)
                     vyst_mins = [
@@ -401,18 +424,18 @@ class PU13Recognizer:
                     )
                     mins_str = "".join(digs)
                     value = f"ВЫСТАВКА {mins_str}м"
-                    conf = min(sc_vyst, float(np.mean(dconfs)) if dconfs else sc_vyst)
+                    conf = min(cal_vyst, float(np.mean(dconfs)) if dconfs else cal_vyst)
                     partially_dimmed = dim
                 else:
-                    value, conf = k_full, sc_full
+                    value, conf = k_full, cal_full
 
         elif ftype == "text_dict":
             if is_empty:
                 value, conf = "", 0.25
             else:
-                k, sc = self._match_region_dict(roi, self.menus)
+                k, _, cal_sc = self._match_region_dict(roi, self.menus)
                 value = self.menu_names.get(k, k)
-                conf = sc
+                conf = cal_sc
 
         elif ftype == "time":
             if is_empty:
@@ -436,33 +459,33 @@ class PU13Recognizer:
             else:
                 nd_sc = self._check_nd(roi)
                 if nd_sc >= 0.62:
-                    value, conf = "Н/Д", nd_sc
+                    value, conf = "Н/Д", _calibrate_confidence(nd_sc)
                 elif ftype == "dms_lat":
                     digs, dconfs, dim = self._read_digits_with_gaps(roi, expected_count=8, scale="large", min_h=22)
                     value = f"{digs[0]}{digs[1]}°{digs[2]}{digs[3]}'{digs[4]}{digs[5]}\"{digs[6]}{digs[7]}"
-                    conf = float(np.min(dconfs)) if dconfs else 0.0
+                    conf = (0.35 * float(np.min(dconfs)) + 0.65 * float(np.mean(dconfs))) if dconfs else 0.0
                     partially_dimmed = dim
                 elif ftype == "dms_lon":
                     digs, dconfs, dim = self._read_digits_with_gaps(roi, expected_count=9, scale="large", min_h=22)
                     value = f"{digs[0]}{digs[1]}{digs[2]}°{digs[3]}{digs[4]}'{digs[5]}{digs[6]}\"{digs[7]}{digs[8]}"
-                    conf = float(np.min(dconfs)) if dconfs else 0.0
+                    conf = (0.35 * float(np.min(dconfs)) + 0.65 * float(np.mean(dconfs))) if dconfs else 0.0
                     partially_dimmed = dim
                 elif ftype == "dms_course":
                     digs, dconfs, dim = self._read_digits_with_gaps(roi, expected_count=7, scale="large", min_h=22)
                     value = f"{digs[0]}{digs[1]}{digs[2]}°{digs[3]}{digs[4]}'{digs[5]}{digs[6]}\""
-                    conf = float(np.min(dconfs)) if dconfs else 0.0
+                    conf = (0.35 * float(np.min(dconfs)) + 0.65 * float(np.mean(dconfs))) if dconfs else 0.0
                     partially_dimmed = dim
                 elif ftype == "altitude":
                     # Отсекаем правую букву "м" (она за x > 0.78 внутри ROI высоты)
                     digs, dconfs, dim = self._read_digits_with_gaps(roi, expected_count=5, scale="large", min_h=22, max_x_frac=0.78)
                     value = f"{digs[0]}{digs[1]}{digs[2]}{digs[3]}.{digs[4]}"
-                    conf = float(np.min(dconfs)) if dconfs else 0.0
+                    conf = (0.35 * float(np.min(dconfs)) + 0.65 * float(np.mean(dconfs))) if dconfs else 0.0
                     partially_dimmed = dim
                 else:
                     chars = _segment_chars(roi, min_w=5, min_h=16, merge_gap=3)
                     digs, dconfs = [], []
                     for _, _, _, _, g in chars:
-                        ch, cf = self._classify_digit(g, scale=field_cfg.get("font_scale", "large"))
+                        ch, _, cf = self._classify_digit(g, scale=field_cfg.get("font_scale", "large"))
                         digs.append(ch)
                         dconfs.append(cf)
                     value = "".join(digs)

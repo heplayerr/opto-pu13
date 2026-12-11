@@ -57,10 +57,13 @@ export function RoiEditorTab({ panels, samples, onPanelsUpdated }: RoiEditorTabP
     if (!cfg) return;
     setBusy(true);
     try {
-      const src = samples?.videos[0]?.path || 'data/samples/cycle_nominal_8m.mp4';
+      const preferredVideo =
+        samples?.videos.find((v) => v.path.includes('cycle_nominal_8m'))?.path ||
+        samples?.videos[0]?.path ||
+        'data/samples/cycle_nominal_8m.mp4';
       const res = await api.preview({
         source_type: 'video',
-        source_target: src,
+        source_target: preferredVideo,
         panel_config_id: cfg.id,
         panel_config_override: cfg,
         frame_index: frameIndex,
@@ -75,11 +78,12 @@ export function RoiEditorTab({ panels, samples, onPanelsUpdated }: RoiEditorTabP
   };
 
   useEffect(() => {
-    if (draft) {
-      runPreview(draft);
+    const found = panels.find((p) => p.id === selectedPanelId) || panels[0];
+    if (found) {
+      runPreview(found);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedPanelId, frameIndex]);
+  }, [selectedPanelId, frameIndex, panels]);
 
   const getBounds = (quad: number[][]) => {
     const xs = quad.map((p) => p[0]);

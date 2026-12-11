@@ -90,7 +90,8 @@ export function LiveMonitorTab({
     setSourceType(nextType);
     if (!samples) return;
     if (nextType === 'video' && samples.videos.length > 0) {
-      setSourceTarget(samples.videos[0].path);
+      const preferred = samples.videos.find((v) => v.path.includes('cycle_nominal_8m')) || samples.videos[0];
+      setSourceTarget(preferred.path);
     } else if (nextType === 'png_sequence' && samples.png_sequences.length > 0) {
       setSourceTarget(samples.png_sequences[0].path);
     } else if (nextType === 'stream' && samples.streams.length > 0) {
