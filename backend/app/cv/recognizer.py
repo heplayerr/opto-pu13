@@ -87,10 +87,19 @@ def _calibrate_confidence(raw_best: float, raw_second: float | None = None) -> f
 
 
 def _tight_crop(binary: np.ndarray) -> np.ndarray | None:
-    ys, xs = np.where(binary > 0)
-    if len(xs) < 4:
+    if binary.size == 0:
         return None
-    return binary[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+    row_cnt = (binary > 0).sum(axis=1)
+    col_cnt = (binary > 0).sum(axis=0)
+    min_row_px = 3 if binary.shape[1] > 320 else 1
+    ys = np.where(row_cnt >= min_row_px)[0]
+    xs = np.where(col_cnt >= 1)[0]
+    if len(ys) < 4 or len(xs) < 4:
+        ys, xs = np.where(binary > 0)
+        if len(xs) < 4:
+            return None
+        return binary[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+    return binary[ys[0]:ys[-1] + 1, xs[0]:xs[-1] + 1]
 
 
 def _segment_chars(binary: np.ndarray, min_w: int = 3, min_h: int = 8, merge_gap: int = 2) -> list[tuple[int, int, int, int, np.ndarray]]:
@@ -205,7 +214,12 @@ class PU13Recognizer:
             cal_conf = min(cal_conf, 0.48)
         return best_ch, raw_conf, cal_conf
 
-    def _match_region_dict(self, roi: np.ndarray, bank: dict[str, np.ndarray]) -> tuple[str, float, float]:
+    def _match_region_dict(
+        self,
+        roi: np.ndarray,
+        bank: dict[str, np.ndarray],
+        soft_edge: bool = False,
+    ) -> tuple[str, float, float]:
         tight = _tight_crop(roi)
         if tight is None or not bank:
             return "", 0.0, 0.0
@@ -218,7 +232,24 @@ class PU13Recognizer:
             tpl_ar = tpl.shape[1] / max(1.0, tpl.shape[0])
             # Штрафуем сильное расхождение соотношения сторон (например БИН vs БИН+СНС)
             ar_ratio = min(roi_ar, tpl_ar) / max(roi_ar, tpl_ar, 1e-6)
-            sc = _match_score(tight, tpl) * (0.7 + 0.3 * ar_ratio)
+            if soft_edge:
+                th, tw = tpl.shape[:2]
+                a = cv2.GaussianBlur(
+                    cv2.resize(tight, (tw, th), interpolation=cv2.INTER_AREA).astype(np.float32) / 255.0,
+                    (5, 3),
+                    0,
+                )
+                b = cv2.GaussianBlur(tpl.astype(np.float32) / 255.0, (5, 3), 0)
+                a_m, b_m = a - a.mean(), b - b.mean()
+                na, nb = float(np.linalg.norm(a_m)), float(np.linalg.norm(b_m))
+                ncc01 = max(0.0, (float((a_m * b_m).sum() / (na * nb)) + 1.0) / 2.0) if (na > 1e-6 and nb > 1e-6) else 0.0
+                inter = float(np.minimum(a, b).sum())
+                denom = float(a.sum() + b.sum())
+                sdice = (2.0 * inter / denom) if denom > 0 else 0.0
+                base_sc = 0.50 * sdice + 0.50 * ncc01
+            else:
+                base_sc = _match_score(tight, tpl)
+            sc = base_sc * (0.7 + 0.3 * ar_ratio)
             if sc > best_sc:
                 second_sc = best_sc
                 best_sc = sc
@@ -323,7 +354,7 @@ class PU13Recognizer:
                 al = allowed_per_pos[idx_p] if (allowed_per_pos and idx_p < len(allowed_per_pos)) else None
                 ch, raw_cf, cf = self._classify_digit(g, scale=scale, allowed=al)
                 fill_ratio = float((g > 0).mean())
-                if fill_ratio < 0.14 or raw_cf < 0.58:
+                if fill_ratio < 0.14 or raw_cf < 0.50:
                     partially_dimmed = True
                     cf = min(cf, 0.48)
                 digits.append(ch)
@@ -433,7 +464,7 @@ class PU13Recognizer:
             if is_empty:
                 value, conf = "", 0.25
             else:
-                k, _, cal_sc = self._match_region_dict(roi, self.menus)
+                k, _, cal_sc = self._match_region_dict(roi, self.menus, soft_edge=True)
                 value = self.menu_names.get(k, k)
                 conf = cal_sc
 

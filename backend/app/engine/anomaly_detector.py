@@ -31,6 +31,8 @@ class AnomalyDetector:
         self.prev_state: str = ""
         self.seen_gyro: bool = False
         self.warning_streak: int = 0
+        self.flicker_streak: dict[str, int] = {}
+        self.format_streak: dict[str, int] = {}
         self.reported_keys: set[tuple[str, str, int]] = set()
 
     def _emit_once(
@@ -103,29 +105,37 @@ class AnomalyDetector:
                 else:
                     self.warning_streak = 0
 
-            # 2. Моргание / пропадание разряда
+            # 2. Моргание / пропадание разряда (антидребезг 3 кадра против кратковременного блика)
             if r.partially_dimmed or "?" in r.value:
-                self._emit_once(
-                    anomalies,
-                    fidx,
-                    ts,
-                    fid,
-                    "digit_flicker",
-                    "warning",
-                    f"Моргание или пропадание разряда в поле '{r.label}' (значение: '{r.value}', conf={int(r.confidence*100)}%)",
-                )
+                self.flicker_streak[fid] = self.flicker_streak.get(fid, 0) + 1
+                if self.flicker_streak[fid] >= 3:
+                    self._emit_once(
+                        anomalies,
+                        fidx,
+                        ts,
+                        fid,
+                        "digit_flicker",
+                        "warning",
+                        f"Моргание или пропадание разряда в поле '{r.label}' (значение: '{r.value}', conf={int(r.confidence*100)}%)",
+                    )
+            else:
+                self.flicker_streak[fid] = 0
 
-            # 3. Несоответствие поля формату
+            # 3. Несоответствие поля формату (требуем 2 кадра подряд против одиночного блика)
             if not r.format_valid and not r.is_empty and "?" not in r.value:
-                self._emit_once(
-                    anomalies,
-                    fidx,
-                    ts,
-                    fid,
-                    "format_mismatch",
-                    "warning",
-                    f"Несоответствие формату в поле '{r.label}': '{r.value}'",
-                )
+                self.format_streak[fid] = self.format_streak.get(fid, 0) + 1
+                if self.format_streak[fid] >= 2:
+                    self._emit_once(
+                        anomalies,
+                        fidx,
+                        ts,
+                        fid,
+                        "format_mismatch",
+                        "warning",
+                        f"Несоответствие формату в поле '{r.label}': '{r.value}'",
+                    )
+            else:
+                self.format_streak[fid] = 0
 
             # 4. Пропадание подписи поля (только на координатных экранах, когда само поле не пустое)
             if not r.label_present and not r.is_empty and cur_state in ("ОЖИДАНИЕ", "НАВИГАЦИЯ") and r.value != "Н/Д":
