@@ -1,0 +1,70 @@
+{
+  "id": "gk_8min_nominal",
+  "name": "Цикл ГК 8 минут (штатный)",
+  "description": "Полный цикл испытаний ПУ-13: проверка ожидания, запуск гирокомпасирования 8 мин, контроль обратного отсчёта и переход в НАВИГАЦИЯ со сверкой координат и курса.",
+  "panel_config_id": "pu13_default",
+  "gyro_max_duration_sec": 540,
+  "steps": [
+    {
+      "step_id": 1,
+      "name": "Подготовка: проверка режима ОЖИДАНИЕ",
+      "command": null,
+      "expected_state": "ОЖИДАНИЕ",
+      "expected_mnsto_mode": "БИН+СНС",
+      "expected_warnings": "",
+      "timeout_sec": 30,
+      "expected_fields": {
+        "menu": { "expected": "Инд-я геогр. коорд.", "match": "contains" },
+        "state": { "expected": "ОЖИДАНИЕ", "match": "exact" },
+        "mnsto_mode": { "expected": "БИН+СНС", "match": "exact" },
+        "warning": { "expected": "", "match": "exact" }
+      }
+    },
+    {
+      "step_id": 2,
+      "name": "Запуск гирокомпасирования (8 мин)",
+      "command": "START_GYRO_8M",
+      "expected_state": "ВЫСТАВКА",
+      "expected_mnsto_mode": "БИН+СНС",
+      "expected_warnings": "",
+      "timeout_sec": 60,
+      "expected_fields": {
+        "state": { "expected": "ВЫСТАВКА", "match": "prefix" },
+        "mnsto_mode": { "expected": "БИН+СНС", "match": "exact" },
+        "warning": { "expected": "", "match": "exact" }
+      }
+    },
+    {
+      "step_id": 3,
+      "name": "Контроль прохождения выставки (обратный отсчёт)",
+      "command": null,
+      "expected_state": "ВЫСТАВКА",
+      "expected_mnsto_mode": "БИН+СНС",
+      "expected_warnings": "",
+      "timeout_sec": 540,
+      "expected_fields": {
+        "state": { "expected": "ВЫСТАВКА", "match": "prefix" },
+        "mnsto_mode": { "expected": "БИН+СНС", "match": "exact" },
+        "warning": { "expected": "", "match": "exact" }
+      }
+    },
+    {
+      "step_id": 4,
+      "name": "Завершение ГК: переход в НАВИГАЦИЯ и снятие координат",
+      "command": "READ_NAV_PARAMS",
+      "expected_state": "НАВИГАЦИЯ",
+      "expected_mnsto_mode": "БИН+СНС",
+      "expected_warnings": "",
+      "timeout_sec": 60,
+      "expected_fields": {
+        "state": { "expected": "НАВИГАЦИЯ", "match": "exact" },
+        "latitude": { "expected": "57°59'55\"00", "tolerance_deg": 0.05, "match": "dms" },
+        "longitude": { "expected": "056°16'04\"00", "tolerance_deg": 0.05, "match": "dms" },
+        "course": { "expected": "012°17'43\"", "tolerance_deg": 0.5, "match": "dms" },
+        "altitude": { "expected": 123.5, "tolerance": 5.0, "match": "float" },
+        "mnsto_mode": { "expected": "БИН+СНС", "match": "exact" },
+        "warning": { "expected": "", "match": "exact" }
+      }
+    }
+  ]
+}

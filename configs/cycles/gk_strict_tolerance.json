@@ -1,0 +1,50 @@
+{
+  "id": "gk_strict_tolerance",
+  "name": "Цикл ГК с жёстким допуском (контроль расхождений)",
+  "description": "Приёмочный сценарий с узким допуском по курсу и высоте для демонстрации фиксации расхождений и сохранения кадра-доказательства.",
+  "panel_config_id": "pu13_default",
+  "gyro_max_duration_sec": 300,
+  "steps": [
+    {
+      "step_id": 1,
+      "name": "Исходное состояние ОЖИДАНИЕ",
+      "command": null,
+      "expected_state": "ОЖИДАНИЕ",
+      "expected_mnsto_mode": "БИН+СНС",
+      "expected_warnings": "",
+      "timeout_sec": 30,
+      "expected_fields": {
+        "state": { "expected": "ОЖИДАНИЕ", "match": "exact" }
+      }
+    },
+    {
+      "step_id": 2,
+      "name": "Запуск ГК",
+      "command": "START_GYRO_5M",
+      "expected_state": "ВЫСТАВКА",
+      "expected_mnsto_mode": "БИН+СНС",
+      "expected_warnings": "",
+      "timeout_sec": 60,
+      "expected_fields": {
+        "state": { "expected": "ВЫСТАВКА", "match": "prefix" }
+      }
+    },
+    {
+      "step_id": 3,
+      "name": "Сверка параметров в режиме НАВИГАЦИЯ (строгий допуск)",
+      "command": "READ_NAV_PARAMS",
+      "expected_state": "НАВИГАЦИЯ",
+      "expected_mnsto_mode": "БИН+СНС",
+      "expected_warnings": "",
+      "timeout_sec": 300,
+      "expected_fields": {
+        "state": { "expected": "НАВИГАЦИЯ", "match": "exact" },
+        "latitude": { "expected": "57°59'55\"00", "tolerance_deg": 0.01, "match": "dms" },
+        "longitude": { "expected": "056°16'04\"00", "tolerance_deg": 0.01, "match": "dms" },
+        "course": { "expected": "015°00'00\"", "tolerance_deg": 0.2, "match": "dms" },
+        "altitude": { "expected": 100.0, "tolerance": 2.0, "match": "float" },
+        "warning": { "expected": "", "match": "exact" }
+      }
+    }
+  ]
+}

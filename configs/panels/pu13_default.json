@@ -1,0 +1,414 @@
+{
+  "id": "pu13_default",
+  "name": "ПУ-13.001 (стандартная индикация геогр. координат)",
+  "panel_model": "ПУ-13.001",
+  "version": "1.0",
+  "canonical_width": 880,
+  "canonical_height": 228,
+  "min_confidence": 0.65,
+  "fields": [
+    {
+      "id": "menu",
+      "label": "Наименование меню",
+      "field_type": "text_dict",
+      "font_scale": "small",
+      "format_regex": "^.{3,24}$",
+      "dictionary": "menus",
+      "required": true,
+      "tolerance": null,
+      "quad": [
+        [
+          0.01,
+          0.03
+        ],
+        [
+          0.465,
+          0.03
+        ],
+        [
+          0.465,
+          0.185
+        ],
+        [
+          0.01,
+          0.185
+        ]
+      ]
+    },
+    {
+      "id": "time",
+      "label": "Текущее время",
+      "field_type": "time",
+      "font_scale": "small",
+      "format_regex": "^([01]\\d|2[0-4]):[0-5]\\d$",
+      "required": true,
+      "tolerance": null,
+      "quad": [
+        [
+          0.455,
+          0.03
+        ],
+        [
+          0.598,
+          0.03
+        ],
+        [
+          0.598,
+          0.185
+        ],
+        [
+          0.455,
+          0.185
+        ]
+      ]
+    },
+    {
+      "id": "bvk",
+      "label": "Выдача в БВК",
+      "field_type": "flag",
+      "font_scale": "small",
+      "format_regex": "^(БВК|)$",
+      "dictionary": "bvk_flags",
+      "required": true,
+      "tolerance": null,
+      "quad": [
+        [
+          0.6,
+          0.03
+        ],
+        [
+          0.695,
+          0.03
+        ],
+        [
+          0.695,
+          0.185
+        ],
+        [
+          0.6,
+          0.185
+        ]
+      ]
+    },
+    {
+      "id": "state",
+      "label": "Состояние МНСТО",
+      "field_type": "state",
+      "font_scale": "small",
+      "format_regex": "^(ОЖИДАНИЕ|НАВИГАЦИЯ|ВЫСТАВКА 0[1-8]м)$",
+      "dictionary": "states",
+      "required": true,
+      "tolerance": null,
+      "quad": [
+        [
+          0.7,
+          0.03
+        ],
+        [
+          0.99,
+          0.03
+        ],
+        [
+          0.99,
+          0.185
+        ],
+        [
+          0.7,
+          0.185
+        ]
+      ]
+    },
+    {
+      "id": "latitude",
+      "label": "Широта (B)",
+      "field_type": "dms_lat",
+      "font_scale": "large",
+      "format_regex": "^(\\d{2}°\\d{2}'\\d{2}\"\\d{2}|Н/Д)$",
+      "required": true,
+      "tolerance": 0.05,
+      "label_expected": "B:",
+      "label_quad": [
+        [
+          0.01,
+          0.25
+        ],
+        [
+          0.085,
+          0.25
+        ],
+        [
+          0.085,
+          0.48
+        ],
+        [
+          0.01,
+          0.48
+        ]
+      ],
+      "quad": [
+        [
+          0.095,
+          0.25
+        ],
+        [
+          0.485,
+          0.25
+        ],
+        [
+          0.485,
+          0.48
+        ],
+        [
+          0.095,
+          0.48
+        ]
+      ]
+    },
+    {
+      "id": "course",
+      "label": "Курс",
+      "field_type": "dms_course",
+      "font_scale": "large",
+      "format_regex": "^(\\d{3}°\\d{2}'\\d{2}\"|Н/Д)$",
+      "required": true,
+      "tolerance": 0.5,
+      "label_expected": "Курс:",
+      "label_quad": [
+        [
+          0.495,
+          0.25
+        ],
+        [
+          0.665,
+          0.25
+        ],
+        [
+          0.665,
+          0.48
+        ],
+        [
+          0.495,
+          0.48
+        ]
+      ],
+      "quad": [
+        [
+          0.67,
+          0.25
+        ],
+        [
+          0.99,
+          0.25
+        ],
+        [
+          0.99,
+          0.48
+        ],
+        [
+          0.67,
+          0.48
+        ]
+      ]
+    },
+    {
+      "id": "longitude",
+      "label": "Долгота (L)",
+      "field_type": "dms_lon",
+      "font_scale": "large",
+      "format_regex": "^(\\d{3}°\\d{2}'\\d{2}\"\\d{2}|Н/Д)$",
+      "required": true,
+      "tolerance": 0.05,
+      "label_expected": "L:",
+      "label_quad": [
+        [
+          0.01,
+          0.5
+        ],
+        [
+          0.085,
+          0.5
+        ],
+        [
+          0.085,
+          0.74
+        ],
+        [
+          0.01,
+          0.74
+        ]
+      ],
+      "quad": [
+        [
+          0.095,
+          0.5
+        ],
+        [
+          0.485,
+          0.5
+        ],
+        [
+          0.485,
+          0.74
+        ],
+        [
+          0.095,
+          0.74
+        ]
+      ]
+    },
+    {
+      "id": "altitude",
+      "label": "Высота (H)",
+      "field_type": "altitude",
+      "font_scale": "large",
+      "format_regex": "^(-?\\d{1,4}\\.\\d(\\s*м)?|Н/Д)$",
+      "required": true,
+      "tolerance": 5.0,
+      "label_expected": "H:",
+      "label_quad": [
+        [
+          0.495,
+          0.5
+        ],
+        [
+          0.58,
+          0.5
+        ],
+        [
+          0.58,
+          0.74
+        ],
+        [
+          0.495,
+          0.74
+        ]
+      ],
+      "quad": [
+        [
+          0.67,
+          0.5
+        ],
+        [
+          0.955,
+          0.5
+        ],
+        [
+          0.955,
+          0.74
+        ],
+        [
+          0.67,
+          0.74
+        ]
+      ]
+    },
+    {
+      "id": "warning",
+      "label": "Предупреждения и неисправности",
+      "field_type": "warning",
+      "font_scale": "small",
+      "format_regex": "^([!CHИО]|)$",
+      "dictionary": "warnings",
+      "required": true,
+      "tolerance": null,
+      "quad": [
+        [
+          0.715,
+          0.825
+        ],
+        [
+          0.795,
+          0.825
+        ],
+        [
+          0.795,
+          0.97
+        ],
+        [
+          0.715,
+          0.97
+        ]
+      ]
+    },
+    {
+      "id": "mnsto_mode",
+      "label": "Режим работы МНСТО",
+      "field_type": "mnsto_mode",
+      "font_scale": "small",
+      "format_regex": "^(БИН\\+СНС|БИН|СНС)$",
+      "dictionary": "mnsto_modes",
+      "required": true,
+      "tolerance": null,
+      "quad": [
+        [
+          0.8,
+          0.825
+        ],
+        [
+          0.99,
+          0.825
+        ],
+        [
+          0.99,
+          0.97
+        ],
+        [
+          0.8,
+          0.97
+        ]
+      ]
+    }
+  ],
+  "panel_buttons": [
+    {
+      "id": "btn_off",
+      "label": "Откл",
+      "rel_to_display": [
+        -0.17,
+        0.14,
+        -0.02,
+        0.38
+      ]
+    },
+    {
+      "id": "btn_on",
+      "label": "Вкл",
+      "rel_to_display": [
+        -0.17,
+        0.62,
+        -0.02,
+        0.88
+      ]
+    },
+    {
+      "id": "btn_menu",
+      "label": "Меню",
+      "rel_to_display": [
+        0.57,
+        1.07,
+        0.74,
+        1.28
+      ]
+    },
+    {
+      "id": "btn_cancel",
+      "label": "Отмена",
+      "rel_to_display": [
+        0.75,
+        1.07,
+        0.98,
+        1.28
+      ]
+    },
+    {
+      "id": "btn_enter",
+      "label": "Ввод",
+      "rel_to_display": [
+        1.01,
+        1.07,
+        1.22,
+        1.28
+      ]
+    }
+  ]
+}

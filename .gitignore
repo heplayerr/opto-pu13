@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+frontend/node_modules/
+frontend/dist/
+data/uploads/
+data/evidence/
+data/pdf_images/
+data/samples/cycle_nominal_8m_frames/
+data/samples/batch/
+data/pu13_vision.db
+data/debug_*.png
+presentation_kit/
+presentation_kit.zip
+Kei_774_s_s_dokumentatsiei_774.pdf
+.DS_Store

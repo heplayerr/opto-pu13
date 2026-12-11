@@ -1,0 +1,51 @@
+{
+  "id": "gk_3min_nominal",
+  "name": "Цикл ГК 3 минуты (ускоренный)",
+  "description": "Ускоренная выставка 3 минуты по введённым координатам и курсу с последующей сверкой параметров.",
+  "panel_config_id": "pu13_default",
+  "gyro_max_duration_sec": 240,
+  "steps": [
+    {
+      "step_id": 1,
+      "name": "Проверка исходного состояния ОЖИДАНИЕ",
+      "command": null,
+      "expected_state": "ОЖИДАНИЕ",
+      "expected_mnsto_mode": "БИН+СНС",
+      "expected_warnings": "",
+      "timeout_sec": 30,
+      "expected_fields": {
+        "state": { "expected": "ОЖИДАНИЕ", "match": "exact" },
+        "mnsto_mode": { "expected": "БИН+СНС", "match": "exact" }
+      }
+    },
+    {
+      "step_id": 2,
+      "name": "Запуск выставки 3 мин",
+      "command": "START_GYRO_3M",
+      "expected_state": "ВЫСТАВКА 03м",
+      "expected_mnsto_mode": "БИН+СНС",
+      "expected_warnings": "",
+      "timeout_sec": 60,
+      "expected_fields": {
+        "state": { "expected": "ВЫСТАВКА", "match": "prefix" },
+        "mnsto_mode": { "expected": "БИН+СНС", "match": "exact" }
+      }
+    },
+    {
+      "step_id": 3,
+      "name": "Переход в НАВИГАЦИЯ и контроль параметров",
+      "command": "READ_NAV_PARAMS",
+      "expected_state": "НАВИГАЦИЯ",
+      "expected_mnsto_mode": "БИН+СНС",
+      "expected_warnings": "",
+      "timeout_sec": 240,
+      "expected_fields": {
+        "state": { "expected": "НАВИГАЦИЯ", "match": "exact" },
+        "latitude": { "expected": "57°59'55\"00", "tolerance_deg": 0.05, "match": "dms" },
+        "longitude": { "expected": "056°16'04\"00", "tolerance_deg": 0.05, "match": "dms" },
+        "course": { "expected": "012°17'43\"", "tolerance_deg": 0.5, "match": "dms" },
+        "altitude": { "expected": 123.5, "tolerance": 5.0, "match": "float" }
+      }
+    }
+  ]
+}
