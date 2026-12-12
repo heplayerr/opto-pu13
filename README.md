@@ -5,7 +5,11 @@
 ## Демонстрация работы приложения
 
 <!-- Перетащите сюда OptikPU13_MBK_demo_under10mb.mp4 в редакторе GitHub вместо строки ниже, чтобы появился встроенный плеер -->
-[![Смотреть демонстрацию ОптикПУ-13](docs/demo_preview.jpg)](https://github.com/heplayerr/opto-pu13/releases/download/v1.0/OptikPU13_MBK_demo.mp4)
+
+
+https://github.com/user-attachments/assets/26919b5b-c42c-4354-bc65-bb408634f992
+
+
 
 - **Полная запись экрана (HD 1728×1080, 2 мин 55 сек):** [OptikPU13_MBK_demo.mp4 (GitHub Release v1.0)](https://github.com/heplayerr/opto-pu13/releases/download/v1.0/OptikPU13_MBK_demo.mp4)
 - На записи показаны: вход в 2 роли, Live-прогон штатного цикла ГК, выявление аномалий и кадра-доказательства в 2 клика, редактирование зон ROI без правки кода, пакетная обработка 6 видео с изоляцией битого файла, экспорт CSV и аналитика.
